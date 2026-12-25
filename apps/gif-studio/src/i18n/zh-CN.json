@@ -1,15 +1,15 @@
 {
   "app": {
-    "title": "视频转 GIF",
+    "title": "表情包工坊",
     "simple": "简单模式",
     "pro": "专业模式",
     "language": "English",
-    "private": "仅在本机处理，视频不会上传",
+    "private": "视频仅在本机处理，无需上传",
     "add": "添加视频",
     "pick": "选择视频",
-    "drop": "将视频拖到这里",
-    "mobile": "从设备选择视频",
-    "hint": "支持一次选择多个视频",
+    "drop": "拖入视频，制作表情包",
+    "mobile": "选择想做成表情的视频",
+    "hint": "支持批量添加，一次制作多张表情",
     "list": "视频列表",
     "items": "{n} 个视频",
     "read": "正在读取视频…",
@@ -28,7 +28,13 @@
     "confirm": "继续",
     "empty": "未选择视频",
     "guide": "格式与使用说明",
-    "local": "本机处理"
+    "local": "本机处理",
+    "subtitle": "视频转 GIF",
+    "edit": "编辑",
+    "done": "完成",
+    "apply": "应用",
+    "editTitle": "编辑表情",
+    "editPack": "修改表情包名称"
   },
   "cut": {
     "label": "截取",
@@ -67,8 +73,8 @@
     "quality": "画质",
     "seconds": "时长上限（秒）",
     "size": "目标大小（KB）",
-    "unlimited": "填 0 表示不限制",
-    "save": "存为模板",
+    "unlimited": "时长与大小填 0 表示不限",
+    "save": "保存为模板",
     "name": "模板名称",
     "delete": "删除模板",
     "saved": "已保存在我的模板",
@@ -82,7 +88,20 @@
     "wa": "WhatsApp 成套贴纸需要 3 至 30 张，打包时附带托盘图标。",
     "limit": "超出目标大小时会尝试压缩，仍超出会标明。",
     "unavailable": "此设备不支持 VP9 编码，请选择 GIF 或动态 WebP。",
-    "changes": "已调整"
+    "changes": "已调整",
+    "import": "导入配置",
+    "export": "导出配置",
+    "reset": "重置",
+    "resetNote": "已恢复默认输出，保留自定义模板",
+    "applied": "配置已应用",
+    "invalid": "无法导入该配置，请选择工坊导出的配置 JSON 文件。",
+    "use": "应用设置",
+    "removeAsk": "删除模板“{name}”？",
+    "tools": "管理配置",
+    "multi": "另有 {n} 个模板",
+    "configReady": "配置已载入，点应用设置后生效",
+    "valid": "请检查输入的参数范围",
+    "exists": "模板名称已存在，请换个名称"
   },
   "out": {
     "memory": "当前画面数据量过大，请缩短片段或降低尺寸、帧率。",
@@ -102,7 +121,8 @@
     "cover": "封面",
     "adjust": "已自动压缩",
     "file": "文件",
-    "busy": "正在打包…"
+    "busy": "正在打包…",
+    "show": "查看结果（{n}）"
   },
   "pack": {
     "title": "我的表情包",

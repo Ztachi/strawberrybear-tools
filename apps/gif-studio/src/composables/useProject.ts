@@ -117,17 +117,21 @@ export function useProject(project: Ref<Project>, pro: Ref<boolean>) {
     status.value = 'pack.saving'
     void later()
   }
-  watch(pro, async (enabled) => {
-    if (!enabled || ready.value) return
-    try {
-      table ??= draftTable()
-      pending.value = await (await table).get('current')
-      ready.value = true
-      if (!pending.value) changed()
-    } catch {
-      status.value = 'pack.saveError'
-    }
-  })
+  watch(
+    pro,
+    async (enabled) => {
+      if (!enabled || ready.value) return
+      try {
+        table ??= draftTable()
+        pending.value = await (await table).get('current')
+        ready.value = true
+        if (!pending.value) changed()
+      } catch {
+        status.value = 'pack.saveError'
+      }
+    },
+    { immediate: true }
+  )
   watch(
     project,
     () => {

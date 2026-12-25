@@ -23,7 +23,7 @@ cd apps/web-vue && pnpm dev
 
 ## 项目列表
 
-- [视频转 GIF · 表情包工坊](apps/gif-studio/README.md)（`apps/gif-studio`）在浏览器本机批量转换视频、编辑和打包表情，无需上传素材。
+- [表情包工坊 · 视频转 GIF](apps/gif-studio/README.md)（`apps/gif-studio`）在浏览器中批量转换视频、编辑和打包表情。素材留在本机。
 
 | 项目             | 类型         | 说明               |
 | ---------------- | ------------ | ------------------ |

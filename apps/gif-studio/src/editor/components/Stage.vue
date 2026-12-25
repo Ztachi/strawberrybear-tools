@@ -268,24 +268,29 @@ function endDrag(event: PointerEvent): void {
 <style scoped>
 .stage {
   min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
 .preview {
+  container-type: size;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   position: relative;
-  min-height: 150px;
+  min-height: 0;
   padding: 10px;
   border-radius: 14px;
   background-color: #eaf1ef;
   background-image: radial-gradient(#cedbd7 1px, transparent 1px);
   background-size: 14px 14px;
   overflow: hidden;
-  --height: clamp(220px, 41vh, 394px);
 }
 .surface {
   position: relative;
   max-width: 100%;
-  width: min(100%, calc(var(--height) * var(--ratio)));
+  /* 取可用宽度和高度中的较小限制，竖片与横片都完整显示。 */
+  width: min(100%, calc(100cqh * var(--ratio)));
   aspect-ratio: var(--ratio);
   background: repeating-conic-gradient(#e6ebe9 0 25%, #fff 0 50%) 0/16px 16px;
   box-shadow: 0 2px 10px #21302f10;
@@ -316,6 +321,9 @@ function endDrag(event: PointerEvent): void {
   font-variant-numeric: tabular-nums;
   font-size: 12px;
 }
+.transport :deep(.v-input) {
+  min-width: 0;
+}
 .transport span {
   white-space: nowrap;
   color: #42655e;
@@ -324,5 +332,18 @@ function endDrag(event: PointerEvent): void {
   font-size: 12px;
   color: #855b27;
   padding: 6px 0 0 3px;
+}
+@container editor (max-width: 720px) {
+  .preview {
+    padding: 5px;
+    border-radius: 10px;
+  }
+  .transport {
+    padding-top: 5px;
+    gap: 6px;
+  }
+  .trim-note {
+    padding-top: 1px;
+  }
 }
 </style>

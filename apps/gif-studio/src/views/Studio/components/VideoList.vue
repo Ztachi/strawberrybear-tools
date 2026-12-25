@@ -8,9 +8,13 @@ import { normalize, outputDuration, trim } from '@/presets'
 import TrimDialog from './TrimDialog.vue'
 defineProps<{ pro: boolean; reading: boolean }>()
 const project = defineModel<Project>({ required: true })
-const active = defineModel<string>('active', { required: true })
 const selected = defineModel<string[]>('selected', { required: true })
-const emit = defineEmits<{ pick: []; warn: [key: string]; files: [files: FileList] }>()
+const emit = defineEmits<{
+  edit: [id: string]
+  pick: []
+  warn: [key: string]
+  files: [files: FileList]
+}>()
 const { t } = useI18n()
 const clips = computed(() => project.value.clips)
 const drag = ref(false)
@@ -54,7 +58,6 @@ function remove(index: number) {
   clips.value.splice(index, 1)
   selected.value = selected.value.filter((i) => i !== id)
   if (project.value.cover === id) project.value.cover = ''
-  if (active.value === id) active.value = clips.value[Math.max(0, index - 1)]?.id || ''
 }
 /** @param clip 复制的视频片段 @param index 在原片后插入的位置 */
 function duplicate(clip: Clip, index: number) {
@@ -65,7 +68,6 @@ function duplicate(clip: Clip, index: number) {
     name: clip.name + ' (2)',
   }
   clips.value.splice(index + 1, 0, copy)
-  active.value = copy.id
   selected.value.push(copy.id)
 }
 /** @param index 原位置 @param offset 移动方向 */
@@ -86,7 +88,6 @@ function clear() {
   project.value.clips = []
   project.value.cover = ''
   selected.value = []
-  active.value = ''
   clearing.value = false
 }
 </script>
@@ -100,9 +101,9 @@ function clear() {
   >
     <div v-if="!clips.length" class="drop" @click="emit('pick')">
       <div class="art" aria-hidden="true">
-        <i class="rear"><v-icon>mdi-emoticon-happy-outline</v-icon></i>
+        <i class="rear"><v-icon>mdi-play</v-icon></i>
         <i class="middle"><v-icon>mdi-image-outline</v-icon></i>
-        <i class="front"><v-icon>mdi-play</v-icon></i>
+        <i class="front"><v-icon>mdi-emoticon-happy-outline</v-icon></i>
       </div>
       <h2>{{ t(reading ? 'app.read' : touch ? 'app.mobile' : 'app.drop') }}</h2>
       <p>{{ t('app.hint') }}</p>
@@ -144,12 +145,7 @@ function clear() {
         </v-btn>
       </div>
       <div class="rows">
-        <div
-          v-for="(clip, i) in clips"
-          :key="clip.id"
-          class="row"
-          :class="{ chosen: pro && active === clip.id }"
-        >
+        <div v-for="(clip, i) in clips" :key="clip.id" class="row">
           <v-checkbox-btn
             v-if="pro"
             v-model="selected"
@@ -158,7 +154,7 @@ function clear() {
             density="compact"
             :aria-label="clip.name"
           />
-          <button class="entry" :title="clip.name" @click="pro ? (active = clip.id) : cut(clip)">
+          <button class="entry" :title="clip.name" @click="pro ? emit('edit', clip.id) : cut(clip)">
             <img :src="clip.poster" alt="" />
             <span
               ><b>{{ clip.name }}</b>
@@ -176,10 +172,10 @@ function clear() {
             variant="text"
             size="small"
             color="primary"
-            prepend-icon="mdi-content-cut"
-            @click="cut(clip)"
+            :prepend-icon="pro ? 'mdi-pencil-outline' : 'mdi-content-cut'"
+            @click="pro ? emit('edit', clip.id) : cut(clip)"
           >
-            {{ t('cut.label') }}
+            {{ t(pro ? 'app.edit' : 'cut.label') }}
           </v-btn>
           <v-menu v-if="pro">
             <template #activator="{ props: menu }">
@@ -192,6 +188,11 @@ function clear() {
               />
             </template>
             <v-list density="compact">
+              <v-list-item
+                prepend-icon="mdi-content-cut"
+                :title="t('cut.label')"
+                @click="cut(clip)"
+              />
               <v-list-item
                 prepend-icon="mdi-content-copy"
                 :title="t('pack.duplicate')"
@@ -300,7 +301,7 @@ function clear() {
   background: linear-gradient(155deg, #f8fcfb, #f2faf7);
   border: 1.5px dashed #98bfb4;
   border-radius: 14px;
-  min-height: 340px;
+  min-height: clamp(260px, 42dvh, 375px);
   text-align: center;
   transition:
     background 0.18s,
@@ -349,14 +350,14 @@ function clear() {
 }
 .art .rear {
   top: 12px;
-  left: 7px;
+  left: -4px;
   transform: rotate(-17deg);
   background: #ffdf94;
   color: #974e13;
 }
 .art .middle {
   top: 7px;
-  right: 6px;
+  right: -5px;
   transform: rotate(16deg);
   background: #b9bcfa;
   color: #494f92;
@@ -371,15 +372,12 @@ function clear() {
   transform: rotate(-4deg);
 }
 .front .v-icon {
-  border-radius: 50%;
-  background: white;
-  color: #17846e;
-  font-size: 29px;
-  width: 39px;
-  height: 39px;
+  color: white;
+  font-size: 51px;
 }
 .rows {
-  max-height: 440px;
+  max-height: clamp(100px, calc(100dvh - 455px), 440px);
+  overscroll-behavior: contain;
   overflow: auto;
 }
 .row,
@@ -393,10 +391,20 @@ function clear() {
   padding: 10px 4px;
   border-top: 1px solid #eef1ef;
 }
-.row :deep(.v-checkbox-btn) { flex: 0 0 auto; }
-.row.chosen {
-  background: #eaf6f2;
-  border-radius: 10px;
+.row :deep(.v-checkbox-btn) {
+  flex: 0 0 auto;
+}
+.row:hover {
+  background: #f6fbf9;
+}
+.row :deep(.v-selection-control) {
+  flex: 0 0 auto;
+}
+.row .v-btn {
+  min-height: 34px;
+}
+.list-top .v-btn {
+  min-height: 32px;
 }
 .entry {
   min-width: 0;
@@ -440,7 +448,7 @@ function clear() {
 }
 @media (max-width: 600px) {
   .drop {
-    min-height: 270px;
+    min-height: clamp(208px, 34dvh, 285px);
   }
   .row,
   .list-top {
@@ -473,6 +481,50 @@ function clear() {
   }
   .drop h2 {
     font-size: 19px;
+  }
+}
+
+@media (max-width: 600px) {
+  .list-top {
+    margin-bottom: 9px;
+  }
+  .drop p {
+    font-size: 13px;
+    margin: 5px 0 15px;
+  }
+  .rows {
+    max-height: clamp(100px, calc(100dvh - 488px), 370px);
+  }
+  .art {
+    height: 87px;
+    margin-bottom: 10px;
+  }
+}
+@media (max-height: 680px) {
+  .art {
+    height: 66px;
+    transform: scale(0.7);
+    margin-bottom: 15px;
+  }
+  .drop {
+    min-height: 210px;
+  }
+  .drop p {
+    margin-bottom: 12px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .art {
+    display: none;
+  }
+  .drop {
+    min-height: 122px;
+  }
+  .drop p {
+    margin: 2px 0 6px;
+  }
+  .drop h2 {
+    font-size: 16px;
   }
 }
 </style>

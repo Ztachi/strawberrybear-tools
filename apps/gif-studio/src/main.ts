@@ -43,7 +43,7 @@ const vuetify = createVuetify({
 watchEffect(() => {
   const lang = i18n.global.locale.value
   document.documentElement.lang = lang
-  document.title = i18n.global.t('app.title')
+  document.title = [i18n.global.t('app.title'), i18n.global.t('app.subtitle')].join(' · ')
   vuetify.locale.current.value = lang === 'zh-CN' ? 'zhHans' : 'en'
 })
 createApp(Studio).use(vuetify).use(i18n).mount('#app')

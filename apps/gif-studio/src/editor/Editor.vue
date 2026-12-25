@@ -81,252 +81,293 @@ function resetFrame(): void {
 </script>
 <template>
   <section class="gif-editor">
-    <Stage
-      v-model:at="at"
-      v-model:playing="playing"
-      :clip="clip"
-      :clips="clips"
-      :width="width"
-      :height="height"
-      :limit="limit"
-      :duration="duration"
-      :selected="selected"
-      :tab="tab"
-      @select="select"
-      @focus="tab = $event"
-    />
-    <v-tabs v-model="tab" density="comfortable" grow color="primary" class="edit-tabs">
-      <v-tab v-for="item in tabs" :key="item.value" :value="item.value">
-        <v-icon class="tool-icon" :icon="item.icon" size="17" />
-        {{ t('editor.' + item.value) }}
-      </v-tab>
-    </v-tabs>
-    <div class="controls">
-      <template v-if="tab === 'frame'">
-        <div class="tools">
-          <v-btn-toggle
-            v-model="edit.fit"
-            color="primary"
-            variant="outlined"
-            density="compact"
-            mandatory
-            divided
-            :aria-label="t('editor.fit')"
-          >
-            <v-btn
-              v-for="option in ['cover', 'contain']"
-              :key="option"
-              :value="option"
-              size="small"
-            >
-              {{ t('editor.' + option) }}
-            </v-btn>
-          </v-btn-toggle>
-          <v-btn
-            icon="mdi-flip-horizontal"
-            :variant="edit.mirror ? 'tonal' : 'text'"
-            color="primary"
-            size="small"
-            :title="t('editor.mirror')"
-            :aria-label="t('editor.mirror')"
-            :aria-pressed="edit.mirror"
-            @click="edit.mirror = !edit.mirror"
-          />
-          <v-spacer />
-          <v-btn
-            variant="text"
-            color="secondary"
-            size="small"
-            prepend-icon="mdi-restore"
-            @click="resetFrame"
-          >
-            {{ t('editor.reset') }}
-          </v-btn>
-        </div>
-        <div class="tools">
-          <v-btn-toggle
-            v-model="edit.playback"
-            color="primary"
-            variant="outlined"
-            density="compact"
-            mandatory
-            divided
-            :aria-label="t('editor.mode')"
-          >
-            <v-btn
-              v-for="option in ['forward', 'reverse', 'bounce']"
-              :key="option"
-              :value="option"
-              size="small"
-            >
-              {{ t('editor.' + option) }}
-            </v-btn>
-          </v-btn-toggle>
-          <div class="metric speed">
-            <label>{{ t('editor.speed') }}</label>
-            <v-slider
-              v-model="edit.speed"
-              :aria-label="t('editor.speed')"
-              :min="0.25"
-              :max="4"
-              :step="0.05"
-            />
-            <span>{{ edit.speed }}×</span>
-          </div>
-        </div>
-        <MotionPanel
-          :track="edit.crop"
-          kind="frame"
-          :at="at"
-          :duration="duration"
-          @pause="playing = false"
-          @seek="seek"
-        />
-      </template>
-      <LayersPanel
-        v-else-if="tab === 'layers'"
-        v-model:selected="selected"
-        :layers="edit.layers"
-        :at="at"
+    <div class="edit-layout">
+      <Stage
+        v-model:at="at"
+        v-model:playing="playing"
+        :clip="clip"
+        :clips="clips"
+        :width="width"
+        :height="height"
+        :limit="limit"
         :duration="duration"
-        @seek="seek"
-        @pause="playing = false"
+        :selected="selected"
+        :tab="tab"
+        @select="select"
+        @focus="tab = $event"
       />
-      <template v-else-if="tab === 'effects'">
-        <div class="tools">
-          <v-btn
-            v-for="option in filters"
-            :key="option"
-            size="small"
-            color="primary"
-            :variant="edit.look.filter === option ? 'flat' : 'tonal'"
-            :aria-pressed="edit.look.filter === option"
-            @click="edit.look.filter = option"
-          >
-            {{ t('editor.' + option) }}
-          </v-btn>
-          <v-spacer />
-          <v-btn
-            variant="text"
-            color="secondary"
-            size="small"
-            prepend-icon="mdi-restore"
-            @click="edit.look = createEdit().look"
-          >
-            {{ t('editor.reset') }}
-          </v-btn>
-        </div>
-        <div v-for="option in grades" :key="option" class="metric">
-          <label>{{ t('editor.' + option) }}</label>
-          <v-slider
-            v-model="edit.look[option]"
-            :aria-label="t('editor.' + option)"
-            :max="200"
-            :step="1"
-            :disabled="option === 'saturation' && edit.look.filter === 'mono'"
-          />
-          <span>{{ edit.look[option] }}%</span>
-        </div>
-      </template>
-      <template v-else-if="sources.length">
-        <div class="tools">
-          <v-menu>
-            <template #activator="{ props: trigger }">
-              <v-btn
-                v-bind="trigger"
-                variant="tonal"
-                size="small"
-                prepend-icon="mdi-plus"
+      <div class="toolbox">
+        <v-tabs v-model="tab" density="comfortable" grow color="primary" class="edit-tabs">
+          <v-tab v-for="item in tabs" :key="item.value" :value="item.value">
+            <v-icon class="tool-icon" :icon="item.icon" size="17" />
+            {{ t('editor.' + item.value) }}
+          </v-tab>
+        </v-tabs>
+        <div :key="tab" class="controls">
+          <template v-if="tab === 'frame'">
+            <div class="tools">
+              <v-btn-toggle
+                v-model="edit.fit"
                 color="primary"
+                variant="outlined"
+                density="compact"
+                mandatory
+                divided
+                :aria-label="t('editor.fit')"
               >
-                {{ t('editor.append') }}
-              </v-btn>
-            </template>
-            <v-list density="compact" max-height="280" max-width="280">
-              <v-list-item
-                v-for="item in sources"
-                :key="item.id"
-                :prepend-avatar="item.poster"
-                :title="item.name"
-                @click="append(item.id)"
+                <v-btn
+                  v-for="option in ['cover', 'contain']"
+                  :key="option"
+                  :value="option"
+                  size="small"
+                >
+                  {{ t('editor.' + option) }}
+                </v-btn>
+              </v-btn-toggle>
+              <v-btn
+                icon="mdi-flip-horizontal"
+                :variant="edit.mirror ? 'tonal' : 'text'"
+                color="primary"
+                size="small"
+                :title="t('editor.mirror')"
+                :aria-label="t('editor.mirror')"
+                :aria-pressed="edit.mirror"
+                @click="edit.mirror = !edit.mirror"
               />
-            </v-list>
-          </v-menu>
-          <span class="helper">{{ t('editor.primary') }} · {{ clip.name }}</span>
+              <v-spacer />
+              <v-btn
+                variant="text"
+                color="secondary"
+                size="small"
+                prepend-icon="mdi-restore"
+                @click="resetFrame"
+              >
+                {{ t('editor.reset') }}
+              </v-btn>
+            </div>
+            <div class="tools">
+              <v-btn-toggle
+                v-model="edit.playback"
+                color="primary"
+                variant="outlined"
+                density="compact"
+                mandatory
+                divided
+                :aria-label="t('editor.mode')"
+              >
+                <v-btn
+                  v-for="option in ['forward', 'reverse', 'bounce']"
+                  :key="option"
+                  :value="option"
+                  size="small"
+                >
+                  {{ t('editor.' + option) }}
+                </v-btn>
+              </v-btn-toggle>
+              <div class="metric speed">
+                <label>{{ t('editor.speed') }}</label>
+                <v-slider
+                  v-model="edit.speed"
+                  :aria-label="t('editor.speed')"
+                  :min="0.25"
+                  :max="4"
+                  :step="0.05"
+                />
+                <span>{{ edit.speed }}×</span>
+              </div>
+            </div>
+            <MotionPanel
+              :track="edit.crop"
+              kind="frame"
+              :at="at"
+              :duration="duration"
+              @pause="playing = false"
+              @seek="seek"
+            />
+          </template>
+          <LayersPanel
+            v-else-if="tab === 'layers'"
+            v-model:selected="selected"
+            :layers="edit.layers"
+            :at="at"
+            :duration="duration"
+            @seek="seek"
+            @pause="playing = false"
+          />
+          <template v-else-if="tab === 'effects'">
+            <div class="tools">
+              <v-btn
+                v-for="option in filters"
+                :key="option"
+                size="small"
+                color="primary"
+                :variant="edit.look.filter === option ? 'flat' : 'tonal'"
+                :aria-pressed="edit.look.filter === option"
+                @click="edit.look.filter = option"
+              >
+                {{ t('editor.' + option) }}
+              </v-btn>
+              <v-spacer />
+              <v-btn
+                variant="text"
+                color="secondary"
+                size="small"
+                prepend-icon="mdi-restore"
+                @click="edit.look = createEdit().look"
+              >
+                {{ t('editor.reset') }}
+              </v-btn>
+            </div>
+            <div v-for="option in grades" :key="option" class="metric">
+              <label>{{ t('editor.' + option) }}</label>
+              <v-slider
+                v-model="edit.look[option]"
+                :aria-label="t('editor.' + option)"
+                :max="200"
+                :step="1"
+                :disabled="option === 'saturation' && edit.look.filter === 'mono'"
+              />
+              <span>{{ edit.look[option] }}%</span>
+            </div>
+          </template>
+          <template v-else-if="sources.length">
+            <div class="tools">
+              <v-menu>
+                <template #activator="{ props: trigger }">
+                  <v-btn
+                    v-bind="trigger"
+                    variant="tonal"
+                    size="small"
+                    prepend-icon="mdi-plus"
+                    color="primary"
+                  >
+                    {{ t('editor.append') }}
+                  </v-btn>
+                </template>
+                <v-list density="compact" max-height="280" max-width="280">
+                  <v-list-item
+                    v-for="item in sources"
+                    :key="item.id"
+                    :prepend-avatar="item.poster"
+                    :title="item.name"
+                    @click="append(item.id)"
+                  />
+                </v-list>
+              </v-menu>
+              <span class="helper">{{ t('editor.primary') }} · {{ clip.name }}</span>
+            </div>
+            <div v-for="(id, index) in edit.append" :key="index" class="entry">
+              <span>{{ index + 2 }} · {{ sources.find((c) => c.id === id)?.name }}</span>
+              <v-btn
+                variant="text"
+                icon="mdi-arrow-up"
+                size="small"
+                :disabled="index === 0"
+                :title="t('editor.prev')"
+                :aria-label="t('editor.prev')"
+                @click="move(index, -1)"
+              />
+              <v-btn
+                variant="text"
+                icon="mdi-arrow-down"
+                size="small"
+                :disabled="index === edit.append.length - 1"
+                :title="t('editor.next')"
+                :aria-label="t('editor.next')"
+                @click="move(index, 1)"
+              />
+              <v-btn
+                variant="text"
+                icon="mdi-close"
+                size="small"
+                :title="t('editor.remove')"
+                :aria-label="t('editor.remove')"
+                @click="edit.append.splice(index, 1)"
+              />
+            </div>
+            <v-divider />
+            <div class="control-grid">
+              <v-select
+                :model-value="edit.secondary || null"
+                :items="sources"
+                item-title="name"
+                item-value="id"
+                :label="t('editor.secondary')"
+                clearable
+                @update:model-value="edit.secondary = $event || ''"
+              />
+              <v-select
+                v-if="edit.secondary"
+                v-model="edit.layout"
+                :items="choices(['side', 'stack', 'inset'])"
+                :label="t('editor.layout')"
+              />
+            </div>
+            <MotionPanel
+              v-if="edit.secondary && edit.layout === 'inset'"
+              :track="edit.inset"
+              kind="inset"
+              :at="at"
+              :duration="duration"
+              @pause="playing = false"
+              @seek="seek"
+            />
+            <p class="helper">
+              {{ t('editor.mixHint') }}
+            </p>
+          </template>
+          <p v-else class="helper">
+            {{ t('editor.addClip') }}
+          </p>
         </div>
-        <div v-for="(id, index) in edit.append" :key="index" class="entry">
-          <span>{{ index + 2 }} · {{ sources.find((c) => c.id === id)?.name }}</span>
-          <v-btn
-            variant="text"
-            icon="mdi-arrow-up"
-            size="small"
-            :disabled="index === 0"
-            :title="t('editor.prev')"
-            :aria-label="t('editor.prev')"
-            @click="move(index, -1)"
-          />
-          <v-btn
-            variant="text"
-            icon="mdi-arrow-down"
-            size="small"
-            :disabled="index === edit.append.length - 1"
-            :title="t('editor.next')"
-            :aria-label="t('editor.next')"
-            @click="move(index, 1)"
-          />
-          <v-btn
-            variant="text"
-            icon="mdi-close"
-            size="small"
-            :title="t('editor.remove')"
-            :aria-label="t('editor.remove')"
-            @click="edit.append.splice(index, 1)"
-          />
-        </div>
-        <v-divider />
-        <div class="control-grid">
-          <v-select
-            :model-value="edit.secondary || null"
-            :items="sources"
-            item-title="name"
-            item-value="id"
-            :label="t('editor.secondary')"
-            clearable
-            @update:model-value="edit.secondary = $event || ''"
-          />
-          <v-select
-            v-if="edit.secondary"
-            v-model="edit.layout"
-            :items="choices(['side', 'stack', 'inset'])"
-            :label="t('editor.layout')"
-          />
-        </div>
-        <MotionPanel
-          v-if="edit.secondary && edit.layout === 'inset'"
-          :track="edit.inset"
-          kind="inset"
-          :at="at"
-          :duration="duration"
-          @pause="playing = false"
-          @seek="seek"
-        />
-        <p class="helper">
-          {{ t('editor.mixHint') }}
-        </p>
-      </template>
-      <p v-else class="helper">
-        {{ t('editor.addClip') }}
-      </p>
+      </div>
     </div>
   </section>
 </template>
 <style scoped>
 .gif-editor {
+  container: editor / inline-size;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  width: 100%;
+  max-height: 100%;
+  min-height: 0;
+}
+.edit-layout {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1.15fr) minmax(340px, 1fr);
+  gap: 22px;
+  height: min(65vh, 600px);
+  height: min(65dvh, 600px, 100dvh - 132px);
+  max-height: 100%;
+  min-height: 0;
+}
+.toolbox {
   container-type: inline-size;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   min-width: 0;
+  min-height: 0;
+}
+@container editor (max-width: 720px) {
+  .edit-layout {
+    grid-template: minmax(0, min(50%, 28vh + 56px)) minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-rows: minmax(0, min(50%, 28dvh + 56px)) minmax(0, 1fr);
+    height: calc(100vh - 132px);
+    height: calc(100dvh - 132px);
+    gap: 6px;
+  }
+}
+/* 横屏手机的可用高度很小，留出一栏避免时间轴挤掉工具区。 */
+@media (max-height: 480px) {
+  @container editor (min-width: 560px) and (max-width: 720px) {
+    .edit-layout {
+      grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(290px, 52%);
+      gap: 12px;
+    }
+  }
 }
 .edit-tabs {
-  margin-top: 14px;
   border-bottom: 1px solid #dfe8e5;
 }
 .edit-tabs :deep(.v-tab) {
@@ -342,8 +383,18 @@ function resetFrame(): void {
   display: flex;
   flex-direction: column;
   gap: 13px;
-  padding: 16px 0 0;
+  padding: 16px 5px 10px 2px;
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b5cbc4 transparent;
+}
+/* 保留图层时间轴和控件自身的高度，长列表只在工具区滚动。 */
+.controls > :deep(*) {
+  flex-shrink: 0;
 }
 .tools,
 .entry {
@@ -400,13 +451,17 @@ function resetFrame(): void {
   text-transform: none;
   letter-spacing: normal;
 }
-@container (max-width:480px) {
+@container (max-width: 480px) {
   .tool-icon {
     display: none;
   }
   .edit-tabs :deep(.v-tab) {
-    font-size: 12px;
+    font-size: 13px;
     padding: 0 3px;
+  }
+  .controls {
+    gap: 10px;
+    padding-top: 12px;
   }
   .controls :deep(.control-grid) {
     grid-template-columns: minmax(0, 1fr);
@@ -414,6 +469,14 @@ function resetFrame(): void {
   }
   .controls :deep(.v-btn--size-small) {
     padding-inline: 9px;
+  }
+}
+@media (pointer: coarse) {
+  .controls :deep(.v-btn--size-small) {
+    min-height: 38px;
+  }
+  .controls :deep(.v-btn-toggle) {
+    min-height: 40px;
   }
 }
 </style>

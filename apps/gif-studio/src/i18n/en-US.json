@@ -1,15 +1,15 @@
 {
   "app": {
-    "title": "Video to GIF",
+    "title": "Sticker Studio",
     "simple": "Simple",
     "pro": "Pro",
     "language": "中文",
-    "private": "Videos stay on your device",
+    "private": "Processed on this device. No video uploads.",
     "add": "Add videos",
     "pick": "Choose videos",
-    "drop": "Drop videos here",
-    "mobile": "Choose videos from your device",
-    "hint": "Select one or more videos",
+    "drop": "Drop videos to make stickers",
+    "mobile": "Pick a video for your sticker",
+    "hint": "Choose multiple videos to make a set",
     "list": "Videos",
     "items": "Videos ({n})",
     "read": "Reading videos…",
@@ -28,7 +28,13 @@
     "confirm": "Continue",
     "empty": "No videos selected",
     "guide": "Formats and tips",
-    "local": "On device"
+    "local": "On device",
+    "subtitle": "Video to GIF",
+    "edit": "Edit",
+    "done": "Done",
+    "apply": "Apply",
+    "editTitle": "Edit sticker",
+    "editPack": "Rename sticker pack"
   },
   "cut": {
     "label": "Trim",
@@ -67,7 +73,7 @@
     "quality": "Quality",
     "seconds": "Max duration (s)",
     "size": "Target size (KB)",
-    "unlimited": "Enter 0 for no limit",
+    "unlimited": "Set duration or size to 0 for no limit",
     "save": "Save preset",
     "name": "Preset name",
     "delete": "Delete preset",
@@ -76,13 +82,26 @@
     "ratio": "Scale proportionally",
     "max": "Up to {n} s",
     "weight": "Target {n} KB",
-    "suggest": "Suggested settings for chat stickers",
+    "suggest": "Suggested chat sticker settings",
     "help": "GIF and animated WebP are animated images. WebM is a silent video.",
     "tips": "Save your files, then add them in the app you use. The WeChat, QQ and RedNote presets use suggested settings.",
     "wa": "WhatsApp packs need 3 to 30 stickers. The ZIP includes a tray icon.",
     "limit": "Large files are compressed automatically. Files still over the target size are marked.",
     "unavailable": "This device can’t encode VP9. Choose GIF or animated WebP.",
-    "changes": "Modified"
+    "changes": "Modified",
+    "import": "Import settings",
+    "export": "Export settings",
+    "reset": "Reset",
+    "resetNote": "Default output restored. Saved presets are kept.",
+    "applied": "Settings applied",
+    "invalid": "Choose a valid Sticker Studio settings JSON file.",
+    "use": "Apply settings",
+    "removeAsk": "Delete “{name}”?",
+    "tools": "Manage settings",
+    "multi": "+{n} more",
+    "configReady": "Settings loaded. Select Apply settings to confirm.",
+    "valid": "Check the parameter ranges.",
+    "exists": "This name is taken. Choose another name."
   },
   "out": {
     "memory": "Too many pixels to encode. Try a shorter clip, smaller dimensions or a lower frame rate.",
@@ -102,7 +121,8 @@
     "cover": "Cover",
     "adjust": "Auto-compressed",
     "file": "File",
-    "busy": "Creating ZIP…"
+    "busy": "Creating ZIP…",
+    "show": "Results ({n})"
   },
   "pack": {
     "title": "My sticker pack",

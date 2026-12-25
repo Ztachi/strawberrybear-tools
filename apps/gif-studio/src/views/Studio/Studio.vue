@@ -2,16 +2,17 @@
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useStorage } from '@vueuse/core'
-import { applyStyle, createEdit, getDuration } from '@/editor'
+import { createEdit } from '@/editor'
 import { inspect } from '@/media'
-import { dimensions, normalize, outputDuration, presets } from '@/presets'
+import { normalize, presets } from '@/presets'
 import type { Project } from '@/model'
 import { useConversion } from '@/composables/useConversion'
 import { readProject, saveProject, useProject } from '@/composables/useProject'
+import { usePreferences } from '@/composables/preferences'
 import VideoList from './components/VideoList.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
 import ResultsPanel from './components/ResultsPanel.vue'
-const Editor = defineAsyncComponent(() => import('@/editor/Editor.vue'))
+const ClipEditorDialog = defineAsyncComponent(() => import('./components/ClipEditorDialog.vue'))
 const { t, locale } = useI18n()
 const language = useStorage('gif-studio-locale', 'zh-CN')
 watch(
@@ -28,7 +29,10 @@ const project = ref<Project>({
   targets: [],
   cover: '',
 })
-const pro = ref(false)
+const { settings, pro } = usePreferences(project)
+const help = ref(false)
+const renaming = ref(false)
+const packName = ref('')
 const picker = ref<HTMLInputElement>(),
   importer = ref<HTMLInputElement>()
 const reading = ref(false),
@@ -66,16 +70,13 @@ const cover = computed(() =>
     ? (chosen.value.find((c) => c.id === project.value.cover) || chosen.value[0])?.id || ''
     : ''
 )
-const size = computed(() => dimensions(output.value, clip.value || { width: 1, height: 1 }))
 const button = computed(() =>
   count.value > 1
     ? t('out.many', { n: count.value })
     : t('out.one', { format: { gif: 'GIF', webp: 'WebP', webm: 'WebM' }[output.value.format] })
 )
 const busy = computed(() => !!active.value || reading.value || packing.value)
-const results = ref<HTMLElement>()
-const styleDialog = ref(false),
-  styleIds = ref<string[]>([])
+const results = ref(false)
 const confirm = ref<'discard' | 'load' | 'import'>()
 const archiveFile = ref<File>()
 
@@ -105,7 +106,6 @@ async function add(files: FileList) {
           edit: createEdit(),
         })
         selected.value.push(id)
-        if (!focus.value) focus.value = id
       } catch {
         notify(t('app.bad', { name: file.name }))
       }
@@ -117,18 +117,17 @@ async function add(files: FileList) {
 async function convert() {
   if (busy.value || !count.value) return
   await start(chosen.value, clips.value, targets.value, cover.value)
-  if (outputs.value.length) results.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  results.value = outputs.value.length > 0
+  if (!results.value && message.value) notify(t(message.value))
 }
-function styleTargets() {
-  styleIds.value = clips.value.filter((c) => c.id !== focus.value).map((c) => c.id)
-  styleDialog.value = true
+function rename() {
+  packName.value = project.value.name
+  renaming.value = true
 }
-function restyle() {
-  if (!clip.value) return
-  for (const c of clips.value)
-    if (styleIds.value.includes(c.id)) c.edit = applyStyle(clip.value.edit, c.edit)
-  styleDialog.value = false
-  notify(t('pack.done'))
+function commitName() {
+  if (!packName.value.trim()) return
+  project.value.name = packName.value.trim()
+  renaming.value = false
 }
 async function backup() {
   reading.value = true
@@ -156,7 +155,7 @@ async function open() {
       project.value = await readProject(archiveFile.value)
       discard()
     }
-    focus.value = clips.value[0]?.id || ''
+    focus.value = ''
     selected.value = clips.value.map((c) => c.id)
     reset()
   } catch {
@@ -186,7 +185,10 @@ watch(
     () => project.value.cover,
   ],
   () => {
-    if (!active.value && outputs.value.length) reset()
+    if (!active.value && outputs.value.length) {
+      results.value = false
+      reset()
+    }
   },
   { deep: true }
 )
@@ -196,8 +198,11 @@ watch(
     <header class="topbar">
       <div class="shell bar">
         <div class="brand">
-          <v-icon>mdi-movie-open-play-outline</v-icon>
-          <h1>{{ t('app.title') }}</h1>
+          <v-icon>mdi-sticker-emoji</v-icon>
+          <div>
+            <h1>{{ t('app.title') }}</h1>
+            <small>{{ t('app.subtitle') }}</small>
+          </div>
         </div>
         <div class="modes">
           <button
@@ -210,15 +215,24 @@ watch(
             {{ t(mode ? 'app.pro' : 'app.simple') }}
           </button>
         </div>
-        <v-btn
-          class="language"
-          variant="text"
-          size="small"
-          prepend-icon="mdi-translate"
-          @click="language = language === 'zh-CN' ? 'en-US' : 'zh-CN'"
-        >
-          {{ t('app.language') }}
-        </v-btn>
+        <div class="header-tools">
+          <v-btn
+            variant="text"
+            icon="mdi-help-circle-outline"
+            size="small"
+            :aria-label="t('app.guide')"
+            @click="help = true"
+          />
+          <v-btn
+            class="language"
+            variant="text"
+            size="small"
+            prepend-icon="mdi-translate"
+            @click="language = language === 'zh-CN' ? 'en-US' : 'zh-CN'"
+          >
+            {{ t('app.language') }}
+          </v-btn>
+        </div>
       </div>
     </header>
     <main class="shell">
@@ -237,145 +251,158 @@ watch(
         accept=".zip,application/zip"
         @change="requestOpen('import')"
       />
-      <section v-if="pro" class="packbar" :inert="busy">
-        <v-text-field
-          v-model="project.name"
-          :label="t('pack.name')"
-          maxlength="60"
-          density="compact"
-        />
-        <small v-if="status && !pending" :class="{ 'text-error': status === 'pack.saveError' }">{{
-          t(status)
-        }}</small>
-        <v-spacer />
-        <v-menu>
-          <template #activator="{ props }">
-            <v-btn v-bind="props" color="primary" variant="tonal" append-icon="mdi-chevron-down">
-              {{ t('pack.project') }}
-            </v-btn>
-          </template>
-          <v-list density="compact">
-            <v-list-item
-              prepend-icon="mdi-folder-open-outline"
-              :title="t('pack.import')"
-              @click="importer?.click()"
-            />
-            <v-list-item
-              :disabled="!clips.length"
-              prepend-icon="mdi-content-save-outline"
-              :title="t('pack.export')"
-              @click="backup"
-            />
-          </v-list>
-        </v-menu>
-      </section>
-      <div v-if="pro && pending" class="draft mb-4" :inert="busy">
-        <span>{{ t(clips.length ? 'pack.pending' : 'pack.restore') }}</span
-        ><v-spacer />
-        <v-btn variant="text" size="small" @click="confirm = 'discard'">
-          {{ t('pack.discard') }}
-        </v-btn>
-        <v-btn variant="tonal" color="primary" size="small" @click="requestOpen('load')">
-          {{ t('pack.resume') }}
-        </v-btn>
-      </div>
-      <div class="workspace">
-        <div class="panel left" :inert="busy">
+      <section class="workspace">
+        <div v-if="pro" class="packbar" :inert="busy">
+          <button class="pack-name" :title="t('app.editPack')" @click="rename">
+            <b class="text-truncate">{{ project.name }}</b
+            ><v-icon size="15"> mdi-pencil-outline </v-icon>
+          </button>
+          <small
+            v-if="status && !pending && clips.length"
+            :class="{ 'text-error': status === 'pack.saveError' }"
+          >
+            {{ t(status) }}
+          </small>
+          <v-spacer />
+          <v-menu>
+            <template #activator="{ props }">
+              <v-btn v-bind="props" color="primary" variant="tonal" append-icon="mdi-chevron-down">
+                {{ t('pack.project') }}
+              </v-btn>
+            </template>
+            <v-list density="compact">
+              <v-list-item
+                prepend-icon="mdi-folder-open-outline"
+                :title="t('pack.import')"
+                @click="importer?.click()"
+              />
+              <v-list-item
+                :disabled="!clips.length"
+                prepend-icon="mdi-content-save-outline"
+                :title="t('pack.export')"
+                @click="backup"
+              />
+            </v-list>
+          </v-menu>
+        </div>
+        <div v-if="pro && pending" class="draft mb-4" :inert="busy">
+          <span>{{ t(clips.length ? 'pack.pending' : 'pack.restore') }}</span
+          ><v-spacer />
+          <v-btn variant="text" size="small" @click="confirm = 'discard'">
+            {{ t('pack.discard') }}
+          </v-btn>
+          <v-btn variant="tonal" color="primary" size="small" @click="requestOpen('load')">
+            {{ t('pack.resume') }}
+          </v-btn>
+        </div>
+        <div :inert="busy">
           <VideoList
             v-model="project"
-            v-model:active="focus"
             v-model:selected="selected"
             :pro="pro"
             :reading="reading"
+            @edit="focus = $event"
             @files="add"
             @pick="picker?.click()"
             @warn="notify(t($event))"
           />
-          <div v-if="pro && clip" class="editor">
-            <Editor
-              :key="clip.id"
-              :clip="clip"
-              :clips="clips"
-              v-bind="size"
-              :limit="outputDuration(getDuration(clip, clips), output)"
-            />
+        </div>
+        <div class="bar-bottom">
+          <SettingsPanel v-model="settings" :inert="busy" @notice="notify" />
+          <div v-if="active" class="running" aria-live="polite">
+            <div>
+              <span>{{ t('out.doing', { a: current, b: total }) }} · {{ progress }}%</span>
+              <v-progress-linear color="primary" :model-value="progress" rounded height="6" />
+            </div>
             <v-btn
-              v-if="clips.length > 1"
+              color="primary"
+              icon="mdi-stop"
+              variant="tonal"
+              :aria-label="t('out.cancel')"
+              @click="cancel"
+            />
+          </div>
+          <div v-else class="output-actions">
+            <v-btn
+              v-if="outputs.length"
               color="primary"
               variant="tonal"
-              prepend-icon="mdi-format-paint"
-              class="mt-3"
-              @click="styleTargets"
+              :disabled="busy"
+              @click="results = true"
             >
-              {{ t('pack.apply') }}
+              {{ t('out.show', { n: outputs.length }) }}
+            </v-btn>
+            <v-btn
+              size="large"
+              class="action"
+              color="primary"
+              :disabled="busy || !count"
+              prepend-icon="mdi-swap-horizontal"
+              @click="convert"
+            >
+              {{ button }}
             </v-btn>
           </div>
         </div>
-        <aside class="panel right">
-          <div :inert="busy">
-            <SettingsPanel v-model="project.output" v-model:extra="project.targets" :pro="pro" />
-          </div>
-          <div v-if="active" class="action" aria-live="polite">
-            <div class="d-flex justify-space-between mb-2">
-              <span>{{ t('out.doing', { a: current, b: total }) }}</span
-              >{{ progress }}%
-            </div>
-            <v-progress-linear color="primary" :model-value="progress" rounded height="6" />
-            <v-btn block variant="tonal" class="mt-3" @click="cancel">
-              {{ t('out.cancel') }}
-            </v-btn>
-          </div>
-          <v-btn
-            v-else
-            block
-            size="large"
-            class="action"
-            color="primary"
-            :disabled="busy || !count"
-            prepend-icon="mdi-swap-horizontal"
-            @click="convert"
-          >
-            {{ button }}
-          </v-btn>
-          <p class="privacy">
-            <v-icon size="16"> mdi-shield-lock-outline </v-icon>{{ t('app.private') }}
-          </p>
-        </aside>
-      </div>
-      <div ref="results">
-        <p v-if="message" class="mt-3" role="status">
-          {{ t(message) }}
-        </p>
-        <ResultsPanel
-          v-if="outputs.length && !active"
-          :outputs="outputs"
-          :packing="packing"
-          :busy="busy"
-          @save="saveAll(project.name)"
-          @retry="run([$event], clips, cover)"
-        />
-      </div>
+      </section>
+      <p class="privacy">
+        <v-icon size="16"> mdi-shield-lock-outline </v-icon>{{ t('app.private') }}
+      </p>
     </main>
-    <v-dialog v-model="styleDialog">
-      <v-card :title="t('pack.select')">
+    <ResultsPanel
+      v-model="results"
+      :outputs="outputs"
+      :packing="packing"
+      :busy="busy"
+      :message="message"
+      @save="saveAll(project.name)"
+      @retry="run([$event], clips, cover)"
+    />
+    <ClipEditorDialog
+      v-if="pro && clip"
+      :key="clip.id"
+      :clip="clip"
+      :clips="clips"
+      :output="output"
+      @close="focus = ''"
+      @notice="notify"
+    />
+    <v-dialog v-model="help" scrollable>
+      <v-card :title="t('app.guide')">
         <v-card-text>
-          <p class="mb-3">
-            {{ t('pack.style') }}
+          <p v-for="key in ['help', 'tips', 'limit', 'wa']" :key="key" class="mb-3">
+            {{ t('preset.' + key) }}
           </p>
-          <v-checkbox-btn
-            v-for="item in clips.filter((c) => c.id !== focus)"
-            :key="item.id"
-            v-model="styleIds"
-            color="primary"
-            :label="item.name"
-            :value="item.id"
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer /><v-btn color="primary" @click="help = false">
+            {{
+              t('app.close')
+            }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+    <v-dialog v-model="renaming" max-width="420">
+      <v-card :title="t('app.editPack')">
+        <v-card-text>
+          <v-text-field
+            v-model="packName"
+            autofocus
+            maxlength="60"
+            :label="t('pack.name')"
+            @keydown.enter="commitName"
           />
         </v-card-text>
         <v-card-actions>
-          <v-spacer /><v-btn @click="styleDialog = false">
-            {{ t('app.cancel') }} </v-btn
-          ><v-btn color="primary" variant="flat" :disabled="!styleIds.length" @click="restyle">
-            {{ t('pack.apply') }}
+          <v-spacer />
+          <v-btn @click="renaming = false">
+            {{ t('app.cancel') }}
+          </v-btn>
+          <v-btn variant="flat" color="primary" :disabled="!packName.trim()" @click="commitName">
+            {{
+              t('app.ok')
+            }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -421,7 +448,11 @@ body,
   letter-spacing: 0;
   font-weight: 600;
 }
-h1, h2, p { margin: 0; }
+h1,
+h2,
+p {
+  margin: 0;
+}
 :where(button:not(.v-btn, .v-tab, .v-list-item, .v-chip)) {
   border: none;
   background: transparent;
@@ -435,161 +466,187 @@ button:focus-visible {
   outline-offset: 3px;
 }
 .shell {
-  width: min(1110px, 92%);
+  width: min(1050px, 93%);
   margin-inline: auto;
 }
 .topbar {
-  background: white;
+  background: #fff;
   border-bottom: 1px solid var(--line);
 }
 .bar,
 .brand,
+.header-tools,
 .modes,
 .packbar,
-.draft {
+.draft,
+.pack-name,
+.output-actions,
+.bar-bottom,
+.running,
+.privacy {
   display: flex;
   align-items: center;
 }
 .bar {
-  min-height: 76px;
-  justify-content: space-between;
-  gap: 18px;
+  min-height: 78px;
+  gap: 16px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
 }
 .brand {
-  gap: 12px;
+  gap: 11px;
 }
 .brand i {
-  color: white;
   background: var(--accent);
-  width: 39px;
-  height: 39px;
-  border-radius: 12px;
-  font-size: 25px;
+  color: white;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  font-size: 28px;
+}
+.brand small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.35;
+  margin-top: 2px;
 }
 h1 {
-  font-size: 21px;
-  letter-spacing: -0.5px;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.35px;
 }
 h2 {
-  font-size: 17px;
   font-weight: 650;
+  font-size: 17px;
+}
+.header-tools {
+  justify-content: flex-end;
+  color: var(--muted);
+  gap: 4px;
 }
 .modes {
   padding: 4px;
-  border-radius: 13px;
   background: #edf3f1;
+  border-radius: 13px;
   gap: 4px;
 }
 .modes button {
   padding: 8px 21px;
-  border-radius: 9px;
   font-size: 14px;
   color: var(--muted);
   font-weight: 550;
+  border-radius: 9px;
 }
 .modes button[aria-pressed='true'] {
   background: white;
   color: var(--accent);
-  box-shadow: 0 1px 4px #15282017;
-}
-.language {
-  color: var(--muted);
+  box-shadow: 0 1px 5px #15282014;
 }
 main.shell {
-  margin-top: clamp(24px, 6vh, 70px);
-  margin-bottom: 64px;
+  width: min(900px, 93%);
+  margin-top: clamp(24px, 8dvh, 88px);
+  margin-bottom: 12px;
 }
 .workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 20px;
-  align-items: start;
-}
-.panel {
   background: white;
+  border-radius: 22px;
   border: 1px solid var(--line);
-  box-shadow: 0 4px 12px #20383204;
-  border-radius: 20px;
-  padding: 24px;
+  box-shadow: 0 5px 20px #20463805;
+  padding: 22px;
   min-width: 0;
 }
-.left {
-  padding: 20px;
+.bar-bottom {
+  margin-top: 20px;
+  gap: 16px;
 }
-.right {
-  min-height: 382px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  position: sticky;
-  top: 16px;
+.bar-bottom > .settings {
+  min-width: 0;
+}
+.output-actions,
+.running {
+  gap: 10px;
+}
+.output-actions .v-btn {
+  height: 44px;
 }
 .action {
-  flex: none;
-  margin-top: 22px;
+  padding-inline: 24px;
+  min-width: 164px;
+}
+.running {
+  font-size: 13px;
+  color: var(--accent);
+}
+.running > div {
+  min-width: 150px;
+}
+.running .v-progress-linear {
+  margin-top: 5px;
 }
 .privacy {
-  margin-top: 14px;
-  display: flex;
-  gap: 5px;
   justify-content: center;
-  align-items: center;
-  font-size: 12px;
+  margin-top: 16px;
+  gap: 6px;
+  font-size: 13px;
   color: var(--muted);
 }
 .packbar,
 .draft {
-  margin-bottom: 20px;
+  margin-bottom: 15px;
   gap: 12px;
   flex-wrap: wrap;
 }
-.draft {
-  border-radius: 12px;
-  padding: 12px;
-  background: #e3f1ec;
-  font-size: 14px;
+.packbar {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 13px;
 }
-.packbar .v-input {
-  max-width: 260px;
+.pack-name {
+  gap: 8px;
+  max-width: 55%;
+  font-size: 16px;
 }
-.packbar small {
+.pack-name i {
   color: var(--muted);
 }
-.editor {
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
+.draft {
+  padding: 8px 10px;
+  background: #eff8f4;
+  border-radius: 12px;
+  font-size: 13px;
 }
-@media (max-width: 900px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
+.packbar small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.v-dialog .v-card-title {
+  white-space: normal;
+  line-height: 1.4;
+}
+@media (max-width: 790px) {
+  .bar-bottom {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 15px;
+    margin-top: 15px;
   }
-  .right {
-    min-height: auto;
-    position: static;
+  .bar-bottom .settings {
+    flex: 0 0 auto;
   }
-  .shell {
-    max-width: 710px;
+  .running > div {
+    flex: 1;
+  }
+  .output-actions .v-btn {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 10px;
   }
   .bar {
-    min-height: 66px;
-  }
-  main.shell {
-    margin-top: 22px;
-  }
-  .panel {
-    padding: 18px;
-  }
-  .left {
-    padding: 14px;
-  }
-}
-@media (max-width: 600px) {
-  .bar {
+    display: flex;
+    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 13px;
-    padding: 14px 0;
+    gap: 10px;
+    padding: 12px 0;
   }
   .modes {
     order: 3;
@@ -597,28 +654,104 @@ main.shell {
   }
   .modes button {
     flex: 1;
-    padding: 8px;
+    padding: 7px;
+  }
+  .workspace {
+    padding: 14px;
+    border-radius: 18px;
+  }
+  main.shell {
+    margin-top: 18px;
+  }
+  .privacy {
+    font-size: 12px;
+    margin-top: 12px;
+  }
+  .brand i {
+    width: 37px;
+    height: 37px;
+    font-size: 25px;
+    border-radius: 11px;
   }
   .brand {
     gap: 8px;
   }
-  .brand i {
-    width: 34px;
-    height: 34px;
-    font-size: 21px;
-  }
   h1 {
-    font-size: 19px;
+    font-size: 18px;
   }
-  main.shell {
-    margin-top: 16px;
+  .language {
+    padding-inline: 5px;
   }
-  .packbar .v-input {
-    max-width: calc(100% - 110px);
+  .packbar {
+    gap: 6px;
+    padding-bottom: 9px;
+    margin-bottom: 10px;
   }
   .packbar small {
     order: 3;
     width: 100%;
+  }
+  .pack-name {
+    max-width: calc(100% - 110px);
+  }
+  .draft {
+    gap: 4px;
+  }
+  .draft span {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .v-dialog:not(.v-dialog--fullscreen) > .v-overlay__content {
+    width: calc(100% - 24px);
+    margin: 12px;
+    max-height: calc(100dvh - 24px);
+  }
+}
+@media (max-height: 680px) {
+  main.shell {
+    margin-top: 10px;
+  }
+  .bar {
+    min-height: 55px;
+    padding: 8px 0;
+    gap: 7px;
+  }
+  .privacy {
+    margin-top: 7px;
+  }
+  .workspace {
+    padding: 12px;
+  }
+  .packbar small:not(.text-error) {
+    display: none;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .modes {
+    order: 0;
+    width: auto;
+  }
+  .modes button {
+    padding-inline: 10px;
+    white-space: nowrap;
+  }
+  .header-tools {
+    order: 1;
+  }
+  .bar-bottom {
+    flex-direction: row;
+    margin-top: 10px;
+    align-items: center;
+  }
+  .bar-bottom .settings {
+    flex: 1;
+  }
+  .bar-bottom .output-actions .v-btn {
+    font-size: 13px;
+  }
+  .privacy {
+    margin-top: 4px;
   }
 }
 </style>
