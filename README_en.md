@@ -23,6 +23,8 @@ cd apps/web-vue && pnpm dev
 
 ## Project List
 
+- [Sticker Studio · Video to GIF](apps/gif-studio/README.md) (`apps/gif-studio`) converts videos in batches and creates sticker packs locally in your browser.
+
 | Project          | Type         | Description                   |
 | ---------------- | ------------ | ----------------------------- |
 | `apps/web-vue`   | Vite + Vue3  | Example project (for testing) |

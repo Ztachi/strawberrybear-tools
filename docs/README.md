@@ -25,6 +25,7 @@
 
 ## 应用文档
 
+- [表情包工坊 · 视频转 GIF](../apps/gif-studio/docs/README.md)
 - [Infinity Nikki Player](../apps/infinity-nikki-player/docs/README.md)
 - [Infinity Nikki Stylist Office](../apps/infinity-nikki-stylist-office/docs/README.md)
 - [Sensitive Word Checker](../apps/sensitive-word-checker/docs/README.md)
