@@ -45,6 +45,12 @@ jobs:
       - name: Build, Type check, and Lint
         run: pnpm turbo run build type-check lint --filter=...[HEAD^1]
 
+      - name: 校验视频转 GIF
+        run: |
+          if ! git diff --quiet HEAD^1 HEAD -- apps/gif-studio; then
+            pnpm --filter @strawberrybear/gif-studio test
+          fi
+
       - name: 校验播放器发布策略与更新界面状态
         run: |
           node --test apps/infinity-nikki-player/scripts/updater-release.test.mjs
